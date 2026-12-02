@@ -11,7 +11,8 @@
 #  --delta_weight 0.25 \
 
 
-cd ../../src/sid_tokenizer/prism
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../src/sid_tokenizer/prism"
 
 python train_prism.py \
     --data_path ../../../dataset/Amazon-CDs/processed/cds-prism-sentenceT5base/CDs \
@@ -35,6 +36,9 @@ python train_prism.py \
     --beta 0.25 \
     --gamma_weight 0.1 \
     --beta_anchor_weight 0.3 \
+    --beta_weights_per_layer "0.15,0.25,0.35" \
+    --gamma_weights_per_layer "0.50,0.50,0.30" \
+    --delta_weights_per_layer "0.15,0.25,0.35" \
     \
     --use_ema \
     --ema_decay 0.99 \
@@ -67,7 +71,7 @@ python train_prism.py \
     --use_gate_supervision \
     --gate_supervision_weight 0.8 \
     --gate_diversity_weight 2.0 \
-    --gate_target_std 0.2 \
+    --gate_target_std 0.2
 
 
 

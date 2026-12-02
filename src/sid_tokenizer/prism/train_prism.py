@@ -260,14 +260,15 @@ class PRISMTrainer:
         """Initialize loss function"""
         self.logger.info("Initializing loss function...")
         
-        # Get loss weights
+        # Get loss weights (supporting optional per-layer overrides)
         gamma_weight = self.config.get('gamma_weight', 1.0)
         beta_anchor_weight = self.config.get('beta_anchor_weight', 0.1)
+        delta_weight = self.config.get('delta_weight', 1.0)
         n_layers = self.config.get('n_layers', 3)
         
-        # Create weight lists for each layer (uniform for now)
-        gamma_weights = [gamma_weight] * n_layers
-        beta_weights = [beta_anchor_weight] * n_layers
+        gamma_weights = self.config.get('gamma_weights_per_layer') or [gamma_weight] * n_layers
+        beta_weights = self.config.get('beta_weights_per_layer') or [beta_anchor_weight] * n_layers
+        delta_weights = self.config.get('delta_weights_per_layer')
         
         self.loss_fn = PRISMTotalLoss(
             # Reconstruction loss params
@@ -281,7 +282,8 @@ class PRISMTrainer:
             # Balance loss params
             gamma_weights=gamma_weights,
             # Classification loss params
-            delta_weight=self.config.get('delta_weight', 1.0),
+            delta_weight=delta_weight,
+            delta_weights=delta_weights,
             # Commitment loss param
             commitment_weight=self.config.get('beta', 0.25),
             # Gate supervision params
@@ -386,9 +388,11 @@ class PRISMTrainer:
             # Prepare codebook sizes (use variable sizes if available)
             n_embed_per_layer = self.model.get_codebook_sizes()
             
-            # Get gate values for supervision (if enabled)
+            # Reuse gate values from forward pass to avoid an inconsistent second Dropout pass
             if self.config.get('use_gate_supervision', False) and hasattr(self.model.encoder, 'gate_network'):
-                gate_values = self.model.encoder.gate_network(collab_emb)  # (B, 768)
+                gate_values = outputs.get('gate_values', None)
+                if gate_values is None:
+                    gate_values = self.model.encoder.gate_network(collab_emb)
             else:
                 gate_values = None
             
@@ -1724,6 +1728,12 @@ def parse_args():
                        help='Balance loss weight (recommend: 0.01-0.1)')
     parser.add_argument('--beta_anchor_weight', type=float, default=0.1,
                        help='Anchor loss weight (recommend: 0.05-0.2)')
+    parser.add_argument('--beta_weights_per_layer', type=str, default=None,
+                       help='Optional comma-separated anchor weights per layer (e.g., "0.05,0.25,0.45")')
+    parser.add_argument('--gamma_weights_per_layer', type=str, default=None,
+                       help='Optional comma-separated balance weights per layer (e.g., "0.35,0.35,0.25")')
+    parser.add_argument('--delta_weights_per_layer', type=str, default=None,
+                       help='Optional comma-separated classification weights per layer (e.g., "0.1,0.3,0.35")')
     
     # Quantization arguments
     parser.add_argument('--use_ema', action='store_true',
@@ -1857,6 +1867,18 @@ def main():
             config['n_embed_per_layer'] = None
     else:
         config['n_embed_per_layer'] = None
+
+    def _parse_layer_floats(raw: Optional[str], arg_name: str) -> Optional[List[float]]:
+        if raw is None:
+            return None
+        vals = [float(x.strip()) for x in raw.split(',')]
+        if len(vals) != args.n_layers:
+            raise ValueError(f"{arg_name} must have {args.n_layers} values, got {len(vals)}")
+        return vals
+
+    config['beta_weights_per_layer'] = _parse_layer_floats(args.beta_weights_per_layer, 'beta_weights_per_layer')
+    config['gamma_weights_per_layer'] = _parse_layer_floats(args.gamma_weights_per_layer, 'gamma_weights_per_layer')
+    config['delta_weights_per_layer'] = _parse_layer_floats(args.delta_weights_per_layer, 'delta_weights_per_layer')
     
     # Initialize trainer
     trainer = PRISMTrainer(config)

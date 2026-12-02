@@ -351,13 +351,14 @@ def _create_dataset_config(
         training_config = TrainingConfig(
             batch_size=128,
             eval_batch_size=128,
-            num_epochs=300,
+            num_epochs=200,
             learning_rate=5e-4,
             warmup_steps=1000,
+            weight_decay=0.0,
             gradient_clip=1.0,
             beam_size=30,
-            early_stopping_patience=10,
-            eval_every_n_epochs=1
+            early_stopping_patience=15,
+            eval_every_n_epochs=2
         )
     
     # Apply overrides

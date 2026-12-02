@@ -75,6 +75,7 @@ class GateSupervisionLoss(nn.Module):
         super().__init__()
         self.weight = weight
         self.diversity_weight = diversity_weight
+        self.target_std = target_std
         self.target_var = target_std ** 2
         
     def forward(
@@ -99,9 +100,10 @@ class GateSupervisionLoss(nn.Module):
         # MSE loss between gate and popularity
         supervision_loss = F.mse_loss(gate_mean, popularity_scores)
         
-        # Diversity regularization (encourage larger variance)
-        gate_var = gate_mean.var()
-        diversity_loss = F.relu(self.target_var - gate_var)
+        # Diversity regularization on std (avoids vanishing variance gradient near std -> 0)
+        gate_var = gate_mean.var(unbiased=False)
+        gate_std = torch.sqrt(gate_var + 1e-8)
+        diversity_loss = F.relu(self.target_std - gate_std)
         
         # Combined loss
         total_loss = supervision_loss + self.diversity_weight * diversity_loss
@@ -178,10 +180,10 @@ class MultiModalReconstructionLoss(nn.Module):
             loss_content = self.cosine_loss(pred_content, target_content)
             
             # Collaborative reconstruction loss
-            # KEY FIX: Use weighted_collab_target (denoised) as target for consistency
-            # The encoder sees weighted_collab, so decoder should reconstruct weighted_collab
+            # KEY FIX: Use detached weighted_collab_target so decoder aligns with denoised collab
+            # without pulling the trust gate down toward a constant shortcut.
             if weighted_collab_target is not None:
-                collab_target = weighted_collab_target
+                collab_target = weighted_collab_target.detach()
             else:
                 # Fallback to original collab if weighted not provided
                 collab_target = target_collab
@@ -559,17 +561,22 @@ class HierarchicalClassificationLoss(nn.Module):
         self,
         n_layers: int = 3,
         delta_weight: float = 1.0,
+        delta_weights: Optional[List[float]] = None,
         ignore_index: int = 0  # PAD token index
     ):
         """
         Args:
             n_layers: Number of classification layers
-            delta_weight: Weight for classification loss
+            delta_weight: Uniform weight for classification loss when delta_weights is None
+            delta_weights: Optional per-layer classification loss weights
             ignore_index: Index to ignore in loss computation (PAD token)
         """
         super().__init__()
         self.n_layers = n_layers
         self.delta_weight = delta_weight
+        self.delta_weights = (
+            list(delta_weights) if delta_weights is not None else [delta_weight] * n_layers
+        )
         self.ignore_index = ignore_index
         self.ce_loss = nn.CrossEntropyLoss(ignore_index=ignore_index)
         
@@ -611,7 +618,7 @@ class HierarchicalClassificationLoss(nn.Module):
             
             # Only add loss if there are valid samples
             if valid_count > 0:
-                total_loss += layer_loss
+                total_loss += self.delta_weights[layer_idx] * layer_loss
                 num_valid_layers += 1
                 
                 # Compute accuracy for valid samples
@@ -629,12 +636,11 @@ class HierarchicalClassificationLoss(nn.Module):
                 loss_dict[f'class_layer{layer_idx+1}'] = layer_loss.item()
                 loss_dict[f'acc_layer{layer_idx+1}'] = accuracy.item()
         
-        # Average over valid layers
+        # Average over valid layers (weights are already applied per layer)
         if num_valid_layers > 0:
-            total_loss = total_loss / num_valid_layers
-        
-        # Apply weight
-        weighted_loss = self.delta_weight * total_loss
+            weighted_loss = total_loss / num_valid_layers
+        else:
+            weighted_loss = total_loss
         loss_dict['class_total'] = weighted_loss.item()
         
         return weighted_loss, loss_dict
@@ -664,6 +670,7 @@ class PRISMTotalLoss(nn.Module):
         gamma_weights: Optional[List[float]] = None,
         # Classification loss params
         delta_weight: float = 1.0,
+        delta_weights: Optional[List[float]] = None,
         # Commitment loss param
         commitment_weight: float = 0.25,
         # Gate supervision params
@@ -702,6 +709,7 @@ class PRISMTotalLoss(nn.Module):
         self.class_loss = HierarchicalClassificationLoss(
             n_layers=n_layers,
             delta_weight=delta_weight,
+            delta_weights=delta_weights,
             ignore_index=ignore_index
         )
         

@@ -3,7 +3,8 @@
 # Only generate embeddings for filtered items (default behavior)
 # Add --generate_all_embeddings flag if you need ALL items embeddings for tokenizer training
 
-cd ../../data
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../data"
 
 python process_amazon.py \
     --dataset Sports \

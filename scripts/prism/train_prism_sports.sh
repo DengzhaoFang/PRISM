@@ -5,7 +5,8 @@
 # Strategy: Learn similarity first, then distinctiveness
 # Phase 1 (Epochs 1-85): Recon + Class + Anchor (capture similarity)
 # Phase 2 (Epochs 86+): Add Balance, reduce Anchor (increase distinctiveness)
-cd ../../src/sid_tokenizer/prism
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../src/sid_tokenizer/prism"
 
 python train_prism.py \
     --data_path ../../../dataset/Amazon-Sports/processed/sports-prism-sentenceT5base/Sports \
@@ -29,6 +30,9 @@ python train_prism.py \
     --beta 0.25 \
     --gamma_weight 0.1 \
     --beta_anchor_weight 0.3 \
+    --beta_weights_per_layer "0.15,0.25,0.35" \
+    --gamma_weights_per_layer "0.50,0.50,0.30" \
+    --delta_weights_per_layer "0.15,0.25,0.35" \
     \
     --use_ema \
     --ema_decay 0.99 \

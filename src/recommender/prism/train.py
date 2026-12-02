@@ -375,6 +375,50 @@ Examples:
         help='Start applying adaptive temperature from this layer (0=all layers, 1=skip Layer 0)'
     )
     
+    # Data & training overrides
+    parser.add_argument(
+        '--sequence_data_path',
+        type=str,
+        default=None,
+        help='Override sequence data directory path (optional)'
+    )
+    parser.add_argument(
+        '--semantic_mapping_path',
+        type=str,
+        default=None,
+        help='Override semantic ID mapping JSON file path (optional)'
+    )
+    parser.add_argument(
+        '--num_epochs',
+        type=int,
+        default=None,
+        help='Override number of training epochs (optional)'
+    )
+    parser.add_argument(
+        '--eval_every_n_epochs',
+        type=int,
+        default=None,
+        help='Override validation interval in epochs (optional)'
+    )
+    parser.add_argument(
+        '--early_stopping_patience',
+        type=int,
+        default=None,
+        help='Override early stopping patience in validation checks (optional)'
+    )
+    parser.add_argument(
+        '--learning_rate',
+        type=float,
+        default=None,
+        help='Override optimizer learning rate (optional)'
+    )
+    parser.add_argument(
+        '--weight_decay',
+        type=float,
+        default=None,
+        help='Override optimizer weight decay (optional; keep 0.0 when using auxiliary heads)'
+    )
+    
     return parser.parse_args()
 
 
@@ -569,6 +613,27 @@ def _build_config_kwargs(args) -> dict:
     
     if args.collab_embedding_path is not None:
         config_kwargs['collab_embedding_path'] = args.collab_embedding_path
+    
+    if args.sequence_data_path is not None:
+        config_kwargs['sequence_data_path'] = args.sequence_data_path
+    
+    if args.semantic_mapping_path is not None:
+        config_kwargs['semantic_mapping_path'] = args.semantic_mapping_path
+    
+    if args.num_epochs is not None:
+        config_kwargs['num_epochs'] = args.num_epochs
+    
+    if args.eval_every_n_epochs is not None:
+        config_kwargs['eval_every_n_epochs'] = args.eval_every_n_epochs
+    
+    if args.early_stopping_patience is not None:
+        config_kwargs['early_stopping_patience'] = args.early_stopping_patience
+    
+    if args.learning_rate is not None:
+        config_kwargs['learning_rate'] = args.learning_rate
+    
+    if args.weight_decay is not None:
+        config_kwargs['weight_decay'] = args.weight_decay
     
     # NEW FEATURES: Structural Improvements
     if args.use_dynamic_batching:

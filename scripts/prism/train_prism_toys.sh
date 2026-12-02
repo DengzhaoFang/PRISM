@@ -5,7 +5,8 @@
 # Strategy: Learn similarity first, then distinctiveness
 # Phase 1 (Epochs 1-85): Recon + Class + Anchor (capture similarity)
 # Phase 2 (Epochs 86+): Add Balance, reduce Anchor (increase distinctiveness)
-cd ../../src/sid_tokenizer/prism
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../src/sid_tokenizer/prism"
 
 python train_prism.py \
     --data_path ../../../dataset/Amazon-Toys/processed/toys-prism-sentenceT5base/Toys \

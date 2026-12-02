@@ -14,11 +14,12 @@
 # Default (dual decoder): Separate decoder heads for content (768D) and collab (64D)
 # Single decoder: Add --no_dual_decoder to use single decoder for concatenated embedding (832D)
 
-cd ../../src/sid_tokenizer/prism
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../src/sid_tokenizer/prism"
 
 python train_prism.py \
     --data_path ../../../dataset/Amazon-Beauty/processed/beauty-prism-sentenceT5base/Beauty \
-    --output_dir ../../../scripts/output/prism_tokenizer/beauty/3-256-32-wo-hsa-4 \
+    --output_dir ../../../scripts/output/prism_tokenizer/beauty/3-256-32-ema-only-5-core-items \
     \
     --n_layers 3 \
     --n_embed_per_layer "256,256,256" \
@@ -33,10 +34,14 @@ python train_prism.py \
     --grad_clip 1.0 \
     \
     --lambda_content 1.0 \
-    --lambda_collab 2.0 \
+    --lambda_collab 1.0 \
     --beta 0.25 \
-    --delta_weight 0 \
-    --beta_anchor_weight 0 \
+    --delta_weight 0.25 \
+    --gamma_weight 0.1 \
+    --beta_anchor_weight 0.3 \
+    --beta_weights_per_layer "0.0,0.25,0.45" \
+    --gamma_weights_per_layer "0.50,0.50,0.30" \
+    --delta_weights_per_layer "0.10,0.25,0.35" \
     \
     --use_ema \
     --ema_decay 0.99 \
@@ -68,8 +73,8 @@ python train_prism.py \
     \
     --use_gate_supervision \
     --gate_supervision_weight 0.8 \
-    --gate_diversity_weight 3.5 \
-    --gate_target_std 0.3 \
+    --gate_diversity_weight 2.0 \
+    --gate_target_std 0.2
 
 
 

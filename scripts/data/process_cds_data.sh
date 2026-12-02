@@ -2,7 +2,8 @@
 # Process CDs dataset with 5-core filtering
 # Only generate embeddings for filtered items (min_interactions >= 5)
 
-cd ../../data
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../data"
 
 python process_amazon.py \
     --dataset CDs \

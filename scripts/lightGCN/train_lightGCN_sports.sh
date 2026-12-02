@@ -5,7 +5,8 @@
 # to obtain initial collaborative embeddings for items
 
 # Change to project root
-cd ../../src/sid_tokenizer/lightgcn
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../src/sid_tokenizer/lightgcn"
 
 
 # Set dataset path
@@ -39,7 +40,7 @@ SAVE_EVERY=10
 
 # Device
 DEVICE="cuda"
-GPU_ID=2  
+GPU_ID=0  
 
 # Additional flags
 USE_VAL=""  # Add --use_val to include validation set in training (WARNING: causes data leakage!)

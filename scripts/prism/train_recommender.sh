@@ -1,6 +1,7 @@
 #!/bin/bash
 
-cd ../..
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../.."
 
 
 echo "=================================================="
@@ -19,14 +20,22 @@ RESUME_CHECKPOINT=""
 # ============================================================
 # Configuration
 # ============================================================
-CONFIG="beauty"
-DEVICE="cuda:0"
-NUM_WORKERS=4
-MODEL_TYPE="t5-tiny-2"
+CONFIG="${CONFIG:-beauty}"
+DEVICE="${DEVICE:-cuda:0}"
+NUM_WORKERS="${NUM_WORKERS:-4}"
+MODEL_TYPE="${MODEL_TYPE:-t5-tiny-2}"
 
 # Output directory keywords (optional, for custom naming)
 # Example: "baseline-experiment" will create dir like "2025-11-06-17-26-56_baseline-experiment"
-OUTPUT_KEYWORDS="3layer-prism-300epoch"
+OUTPUT_KEYWORDS="${OUTPUT_KEYWORDS:-3layer-prism-200epoch}"
+
+# Optional path & schedule overrides (leave empty to use config.py defaults)
+SEMANTIC_MAPPING_PATH="${SEMANTIC_MAPPING_PATH:-}"
+NUM_EPOCHS="${NUM_EPOCHS:-}"
+EVAL_EVERY_N_EPOCHS="${EVAL_EVERY_N_EPOCHS:-}"
+EARLY_STOPPING_PATIENCE="${EARLY_STOPPING_PATIENCE:-}"
+LEARNING_RATE="${LEARNING_RATE:-}"
+WEIGHT_DECAY="${WEIGHT_DECAY:-}"
 
 
 # Feature: Trie-Constrained Decoding
@@ -164,6 +173,26 @@ else
     # Collaborative embedding path
     if [ -n "$COLLAB_EMBEDDING_PATH" ]; then
         CMD="$CMD --collab_embedding_path ${COLLAB_EMBEDDING_PATH}"
+    fi
+
+    # Optional semantic mapping & training schedule overrides
+    if [ -n "$SEMANTIC_MAPPING_PATH" ]; then
+        CMD="$CMD --semantic_mapping_path ${SEMANTIC_MAPPING_PATH}"
+    fi
+    if [ -n "$NUM_EPOCHS" ]; then
+        CMD="$CMD --num_epochs ${NUM_EPOCHS}"
+    fi
+    if [ -n "$EVAL_EVERY_N_EPOCHS" ]; then
+        CMD="$CMD --eval_every_n_epochs ${EVAL_EVERY_N_EPOCHS}"
+    fi
+    if [ -n "$EARLY_STOPPING_PATIENCE" ]; then
+        CMD="$CMD --early_stopping_patience ${EARLY_STOPPING_PATIENCE}"
+    fi
+    if [ -n "$LEARNING_RATE" ]; then
+        CMD="$CMD --learning_rate ${LEARNING_RATE}"
+    fi
+    if [ -n "$WEIGHT_DECAY" ]; then
+        CMD="$CMD --weight_decay ${WEIGHT_DECAY}"
     fi
 
     if [ "$USE_DYNAMIC_BATCHING" = true ]; then

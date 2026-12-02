@@ -104,7 +104,8 @@ class MultiModalEncoder(nn.Module):
         self, 
         content_emb: torch.Tensor, 
         collab_emb: torch.Tensor,
-        return_weighted_collab: bool = False
+        return_weighted_collab: bool = False,
+        return_gate: bool = False
     ) -> torch.Tensor:
         """
         Encode multi-modal inputs to latent space with gated fusion.
@@ -114,11 +115,14 @@ class MultiModalEncoder(nn.Module):
             collab_emb: Collaborative embeddings (batch_size, 64)
             return_weighted_collab: If True, also return the gate-weighted collab embedding
                                    for consistent reconstruction target in DHR mode
+            return_gate: If True, also return the computed gate tensor
             
         Returns:
             z: Latent representations (batch_size, latent_dim)
             weighted_collab_emb: (optional) Gate-weighted collab embedding (batch_size, 64)
+            gate: (optional) Gate values (batch_size, 64) or None when gated fusion is disabled
         """
+        gate = None
         if self.use_gated_fusion:
             # === Gated Concatenation Fusion ===
             
@@ -138,18 +142,18 @@ class MultiModalEncoder(nn.Module):
             
             # Step 5: Encode to latent space
             z = self.encoder(fused_emb)  # (B, latent_dim)
-            
-            if return_weighted_collab:
-                return z, weighted_collab_emb
         else:
             # Fallback: simple concatenation
             x = torch.cat([content_emb, collab_emb], dim=-1)  # (B, 832)
             z = self.encoder(x)  # (B, latent_dim)
-            
-            if return_weighted_collab:
-                # No gating, return original collab
-                return z, collab_emb
-        
+            weighted_collab_emb = collab_emb
+
+        if return_weighted_collab and return_gate:
+            return z, weighted_collab_emb, gate
+        if return_weighted_collab:
+            return z, weighted_collab_emb
+        if return_gate:
+            return z, gate
         return z
     
     def get_gate_statistics(self, collab_emb: torch.Tensor) -> Dict[str, float]:
@@ -426,10 +430,16 @@ class PRISM(nn.Module):
         self, 
         content_emb: torch.Tensor, 
         collab_emb: torch.Tensor,
-        return_weighted_collab: bool = False
+        return_weighted_collab: bool = False,
+        return_gate: bool = False
     ):
         """Encode inputs to latent space."""
-        return self.encoder(content_emb, collab_emb, return_weighted_collab=return_weighted_collab)
+        return self.encoder(
+            content_emb,
+            collab_emb,
+            return_weighted_collab=return_weighted_collab,
+            return_gate=return_gate,
+        )
     
     def quantize(
         self, 
@@ -536,9 +546,11 @@ class PRISM(nn.Module):
                 - perplexities: List of perplexities
                 - predictions: Tag predictions (if classifiers available)
         """
-        # Encode (get weighted_collab for DHR reconstruction target)
-        encode_result = self.encode(content_emb, collab_emb, return_weighted_collab=True)
-        z, weighted_collab_emb = encode_result
+        # Encode (get weighted_collab for DHR reconstruction target and gate for supervision)
+        encode_result = self.encode(
+            content_emb, collab_emb, return_weighted_collab=True, return_gate=True
+        )
+        z, weighted_collab_emb, gate_values = encode_result
         
         # Quantize
         z_q, quantized_codes, encoding_indices, codebook_loss, perplexities = \
@@ -552,6 +564,7 @@ class PRISM(nn.Module):
             'content_recon': content_recon,
             'collab_recon': collab_recon,
             'weighted_collab_emb': weighted_collab_emb,  # DHR target: denoised collab
+            'gate_values': gate_values,
             'codebook_loss': codebook_loss,
             'perplexities': perplexities
         }
